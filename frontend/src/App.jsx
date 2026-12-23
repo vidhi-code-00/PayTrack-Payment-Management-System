@@ -377,7 +377,6 @@ function App() {
     setMessage("");
 
     try {
-      // Create order using backend
       const orderResponse = await API.post(
         "/api/payments/create-order",
         {
@@ -388,10 +387,8 @@ function App() {
 
       const order = orderResponse.data;
 
-      // Refresh history after order creation
       await fetchPaymentHistory();
 
-      // Track payment attempt state
       let paymentVerificationStarted = false;
       let paymentAttemptFailed = false;
 
@@ -457,10 +454,7 @@ function App() {
         modal: {
           ondismiss: async function () {
             try {
-              // Do not mark a successful payment as cancelled.
-              // Wait for the failed/successful payment callback.
               if (!paymentVerificationStarted) {
-
                 const finalStatus = paymentAttemptFailed
                   ? "failed"
                   : "cancelled";
@@ -485,10 +479,8 @@ function App() {
         },
       };
 
-      // Open Razorpay Checkout
       const razorpay = new window.Razorpay(options);
 
-      // Payment failure event
       razorpay.on(
         "payment.failed",
         function (response) {
@@ -499,8 +491,6 @@ function App() {
 
           paymentAttemptFailed = true;
 
-          // Keep checkout open for possible retry.
-          // Final failure status is saved when checkout closes.
           setMessage(
             response.error?.description ||
             "Payment attempt failed. You can retry or close checkout."
@@ -587,10 +577,31 @@ function App() {
   };
 
   // --------------------------------
-  // LOGOUT
+  // SECURE LOGOUT
   // --------------------------------
 
-  const logout = () => {
+  const logout = async () => {
+    let serverLogoutSuccessful = false;
+
+    try {
+      // Invalidate token on backend
+      await API.post(
+        "/api/auth/logout",
+        {},
+        authConfig
+      );
+
+      serverLogoutSuccessful = true;
+
+    } catch (error) {
+      console.error(
+        "Server logout error:",
+        error
+      );
+    }
+
+    // Always clear local session
+    // even if the server is unavailable.
     localStorage.removeItem("token");
     localStorage.removeItem("user");
 
@@ -602,8 +613,17 @@ function App() {
 
     setPaymentHistoryError("");
     setPaymentAmount("");
+    setPassword("");
 
-    setMessage("");
+    setEditingId(null);
+    setTitle("");
+    setAmount("");
+
+    setMessage(
+      serverLogoutSuccessful
+        ? "Logged out successfully. Please login again."
+        : "Local logout completed, but server logout could not be confirmed. Please check your connection."
+    );
   };
 
   // --------------------------------
@@ -1246,7 +1266,6 @@ function App() {
               </div>
 
             </div>
-
           ))
         )}
 

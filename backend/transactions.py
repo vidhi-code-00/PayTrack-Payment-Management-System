@@ -1,64 +1,35 @@
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
-from jose import jwt, JWTError
 
 from database import get_db
 from models import User, Transaction
 from schemas import TransactionCreate, TransactionResponse
-from auth import SECRET_KEY, ALGORITHM
+
+# Import centralized token verification from auth.py
+from auth import get_current_user
+
 
 router = APIRouter(
     prefix="/api/transactions",
     tags=["Transactions"]
 )
 
-security = HTTPBearer()
 
+# --------------------------------
+# ADD TRANSACTION
+# --------------------------------
 
-# Verify logged-in user
-def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
-    db: Session = Depends(get_db)
-):
-    token = credentials.credentials
-
-    try:
-        payload = jwt.decode(
-            token,
-            SECRET_KEY,
-            algorithms=[ALGORITHM]
-        )
-
-        user_id = int(payload.get("sub"))
-
-    except (JWTError, TypeError, ValueError):
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid or expired token"
-        )
-
-    user = db.query(User).filter(
-        User.id == user_id
-    ).first()
-
-    if not user:
-        raise HTTPException(
-            status_code=401,
-            detail="User not found"
-        )
-
-    return user
-
-
-# Add transaction
-@router.post("/", response_model=TransactionResponse)
+@router.post(
+    "/",
+    response_model=TransactionResponse
+)
 def add_transaction(
     transaction: TransactionCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+
     if transaction.type not in ["income", "expense"]:
         raise HTTPException(
             status_code=400,
@@ -79,24 +50,37 @@ def add_transaction(
     return new_transaction
 
 
-# View transactions
-@router.get("/", response_model=list[TransactionResponse])
+# --------------------------------
+# VIEW TRANSACTIONS
+# --------------------------------
+
+@router.get(
+    "/",
+    response_model=list[TransactionResponse]
+)
 def get_transactions(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+
     return db.query(Transaction).filter(
         Transaction.user_id == current_user.id
-    ).order_by(Transaction.id.desc()).all()
+    ).order_by(
+        Transaction.id.desc()
+    ).all()
 
 
-# Delete transaction
+# --------------------------------
+# DELETE TRANSACTION
+# --------------------------------
+
 @router.delete("/{transaction_id}")
 def delete_transaction(
     transaction_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+
     transaction = db.query(Transaction).filter(
         Transaction.id == transaction_id,
         Transaction.user_id == current_user.id
@@ -115,13 +99,22 @@ def delete_transaction(
         "message": "Transaction deleted successfully"
     }
 
-@router.put("/{transaction_id}", response_model=TransactionResponse)
+
+# --------------------------------
+# UPDATE TRANSACTION
+# --------------------------------
+
+@router.put(
+    "/{transaction_id}",
+    response_model=TransactionResponse
+)
 def update_transaction(
     transaction_id: int,
     updated_data: TransactionCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+
     transaction = db.query(Transaction).filter(
         Transaction.id == transaction_id,
         Transaction.user_id == current_user.id

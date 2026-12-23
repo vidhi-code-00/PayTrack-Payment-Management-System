@@ -4,16 +4,18 @@ import bcrypt
 
 from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
-from jose import jwt
+from jose import jwt, JWTError
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from database import get_db
 from models import User
 from schemas import UserCreate, UserLogin, UserResponse
 
-load_dotenv()
+
+load_dotenv(override=True)
 
 SECRET_KEY = os.getenv("SECRET_KEY")
 ALGORITHM = "HS256"
@@ -26,11 +28,57 @@ router = APIRouter(
     tags=["Authentication"]
 )
 
+security = HTTPBearer()
 
-# Registration API
+
+# Verify logged-in user
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db)
+):
+    token = credentials.credentials
+
+    try:
+        payload = jwt.decode(
+            token,
+            SECRET_KEY,
+            algorithms=[ALGORITHM]
+        )
+
+        user_id = int(payload.get("sub"))
+        token_version = int(payload.get("tv"))
+
+    except (JWTError, TypeError, ValueError):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token. Please login again."
+        )
+
+    user = db.query(User).filter(
+        User.id == user_id
+    ).first()
+
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="User not found."
+        )
+
+    if token_version != user.token_version:
+        raise HTTPException(
+            status_code=401,
+            detail="Session expired. Please login again."
+        )
+
+    return user
+
+
+# Registration
 @router.post("/register", response_model=UserResponse)
-def register_user(user: UserCreate, db: Session = Depends(get_db)):
-
+def register_user(
+    user: UserCreate,
+    db: Session = Depends(get_db)
+):
     existing_user = db.query(User).filter(
         User.email == user.email
     ).first()
@@ -49,7 +97,8 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
     new_user = User(
         name=user.name,
         email=user.email,
-        hashed_password=hashed_password
+        hashed_password=hashed_password,
+        token_version=0
     )
 
     db.add(new_user)
@@ -59,10 +108,12 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
     return new_user
 
 
-# Login API
+# Login
 @router.post("/login")
-def login_user(user: UserLogin, db: Session = Depends(get_db)):
-
+def login_user(
+    user: UserLogin,
+    db: Session = Depends(get_db)
+):
     existing_user = db.query(User).filter(
         User.email == user.email
     ).first()
@@ -84,11 +135,14 @@ def login_user(user: UserLogin, db: Session = Depends(get_db)):
             detail="Invalid email or password"
         )
 
-    # Generate JWT token
-    expire_time = datetime.now(timezone.utc) + timedelta(hours=2)
+    expire_time = (
+        datetime.now(timezone.utc) +
+        timedelta(hours=2)
+    )
 
     token_data = {
         "sub": str(existing_user.id),
+        "tv": existing_user.token_version,
         "exp": expire_time
     }
 
@@ -108,3 +162,28 @@ def login_user(user: UserLogin, db: Session = Depends(get_db)):
             "email": existing_user.email
         }
     }
+
+
+# Server-side Logout
+@router.post("/logout")
+def logout_user(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    try:
+        # Invalidate all previously issued tokens
+        current_user.token_version += 1
+
+        db.commit()
+
+        return {
+            "message": "Logged out successfully"
+        }
+
+    except Exception:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to complete logout."
+        )

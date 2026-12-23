@@ -15,7 +15,9 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import Payment, User
-from transactions import get_current_user
+
+# Centralized authentication
+from auth import get_current_user
 
 
 # --------------------------------
@@ -260,14 +262,14 @@ def update_payment_status(
                 detail="Payment order not found."
             )
 
-        # Never overwrite a successful payment
+        # Never overwrite successful payment
         if payment.status == "paid":
             return {
                 "message": "Payment is already successful.",
                 "status": "paid"
             }
 
-        # Only update orders that are still pending
+        # Update only pending orders
         if payment.status == "created":
 
             payment.status = data.status
