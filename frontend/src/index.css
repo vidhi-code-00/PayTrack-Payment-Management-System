@@ -1,0 +1,138 @@
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f4f5fb;
+  color: #25253a;
+}
+
+.navbar {
+  background: white;
+  padding: 22px 7%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+}
+
+.navbar h2 {
+  color: #635bdb;
+}
+
+.navbar span {
+  color: #777;
+}
+
+.container {
+  padding: 45px 7%;
+}
+
+.container > p {
+  color: #777;
+  margin-top: 10px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+  margin-top: 35px;
+}
+
+.card,
+.transaction {
+  background: white;
+  padding: 28px;
+  border-radius: 14px;
+  box-shadow: 0 3px 15px rgba(0,0,0,0.04);
+}
+
+.card h3 {
+  color: #777;
+  margin-bottom: 18px;
+}
+
+.card h2 {
+  color: #635bdb;
+}
+
+.transaction {
+  margin-top: 30px;
+}
+
+.transaction form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+input,
+select {
+  padding: 13px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 15px;
+  flex: 1;
+  min-width: 150px;
+}
+
+button {
+  background: #635bdb;
+  color: white;
+  border: none;
+  padding: 13px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #5148c4;
+}
+
+.transaction-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 18px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.transaction-item small {
+  color: #777;
+}
+
+.transaction-item strong {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.delete-btn {
+  background: #e74c3c;
+  padding: 8px 12px;
+}
+
+@media (max-width: 700px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+
+  .navbar {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .transaction form {
+    flex-direction: column;
+  }
+
+  .transaction-item {
+    align-items: flex-start;
+  }
+}

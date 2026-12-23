@@ -1,0 +1,32 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+**/.env
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Node modules
+node_modules/
+**/node_modules/
+
+# Build files
+dist/
+build/
+
+# IDE files
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Temporary files
+.DS_Store
+Thumbs.db
+Add-Content .gitignore "`nbackend/reset_password.py"reset_password.py
+/backend/reset_password.py
