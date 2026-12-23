@@ -5,8 +5,6 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import User, Transaction
 from schemas import TransactionCreate, TransactionResponse
-
-# Import centralized token verification from auth.py
 from auth import get_current_user
 
 
@@ -30,24 +28,74 @@ def add_transaction(
     current_user: User = Depends(get_current_user)
 ):
 
-    if transaction.type not in ["income", "expense"]:
+    transaction_type = transaction.type.strip().lower()
+
+    if transaction_type not in ["income", "expense"]:
         raise HTTPException(
             status_code=400,
             detail="Type must be income or expense"
         )
 
+    # Income must have a sender name
+    if transaction_type == "income" and not (
+        transaction.sender_name and transaction.sender_name.strip()
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Please enter the income sender name."
+        )
+
     new_transaction = Transaction(
-        title=transaction.title,
+        title=transaction.title.strip(),
         amount=transaction.amount,
-        type=transaction.type,
+        type=transaction_type,
+
+        sender_name=(
+            transaction.sender_name.strip()
+            if transaction_type == "income"
+            and transaction.sender_name
+            else None
+        ),
+
+        category=(
+            transaction.category.strip()
+            if transaction.category
+            else None
+        ),
+
+        source=(
+            transaction.source.strip()
+            if transaction.source
+            else None
+        ),
+
+        description=(
+            transaction.description.strip()
+            if transaction.description
+            else None
+        ),
+
+        # Assigned by backend, not by the user
+        source_type="manual",
+        verification_status="unverified",
+
+        # Never accept user_id from request body
         user_id=current_user.id
     )
 
-    db.add(new_transaction)
-    db.commit()
-    db.refresh(new_transaction)
+    try:
+        db.add(new_transaction)
+        db.commit()
+        db.refresh(new_transaction)
 
-    return new_transaction
+        return new_transaction
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to save transaction."
+        )
 
 
 # --------------------------------
@@ -66,7 +114,7 @@ def get_transactions(
     return db.query(Transaction).filter(
         Transaction.user_id == current_user.id
     ).order_by(
-        Transaction.id.desc()
+        Transaction.transaction_date.desc()
     ).all()
 
 
@@ -92,12 +140,20 @@ def delete_transaction(
             detail="Transaction not found"
         )
 
-    db.delete(transaction)
-    db.commit()
+    try:
+        db.delete(transaction)
+        db.commit()
 
-    return {
-        "message": "Transaction deleted successfully"
-    }
+        return {
+            "message": "Transaction deleted successfully"
+        }
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to delete transaction."
+        )
 
 
 # --------------------------------
@@ -126,17 +182,61 @@ def update_transaction(
             detail="Transaction not found"
         )
 
-    if updated_data.type not in ["income", "expense"]:
+    transaction_type = updated_data.type.strip().lower()
+
+    if transaction_type not in ["income", "expense"]:
         raise HTTPException(
             status_code=400,
             detail="Type must be income or expense"
         )
 
-    transaction.title = updated_data.title
+    if transaction_type == "income" and not (
+        updated_data.sender_name
+        and updated_data.sender_name.strip()
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Please enter the income sender name."
+        )
+
+    transaction.title = updated_data.title.strip()
     transaction.amount = updated_data.amount
-    transaction.type = updated_data.type
+    transaction.type = transaction_type
 
-    db.commit()
-    db.refresh(transaction)
+    transaction.sender_name = (
+        updated_data.sender_name.strip()
+        if transaction_type == "income"
+        and updated_data.sender_name
+        else None
+    )
 
-    return transaction
+    transaction.category = (
+        updated_data.category.strip()
+        if updated_data.category
+        else None
+    )
+
+    transaction.source = (
+        updated_data.source.strip()
+        if updated_data.source
+        else None
+    )
+
+    transaction.description = (
+        updated_data.description.strip()
+        if updated_data.description
+        else None
+    )
+
+    try:
+        db.commit()
+        db.refresh(transaction)
+
+        return transaction
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to update transaction."
+        )

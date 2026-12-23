@@ -18,16 +18,9 @@ from database import Base
 class User(Base):
     __tablename__ = "users"
 
-    id = Column(
-        Integer,
-        primary_key=True,
-        index=True
-    )
+    id = Column(Integer, primary_key=True, index=True)
 
-    name = Column(
-        String(100),
-        nullable=False
-    )
+    name = Column(String(100), nullable=False)
 
     email = Column(
         String(150),
@@ -36,17 +29,18 @@ class User(Base):
         nullable=False
     )
 
-    hashed_password = Column(
-        String(255),
-        nullable=False
+    hashed_password = Column(String(255), nullable=False)
+
+    # USER or ADMIN
+    role = Column(
+        String(20),
+        nullable=False,
+        default="USER",
+        server_default="USER"
     )
 
-    created_at = Column(
-        DateTime,
-        server_default=func.now()
-    )
+    created_at = Column(DateTime, server_default=func.now())
 
-    # Used for server-side session invalidation
     token_version = Column(
         Integer,
         nullable=False,
@@ -62,37 +56,47 @@ class User(Base):
 class Transaction(Base):
     __tablename__ = "transactions"
 
-    id = Column(
-        Integer,
-        primary_key=True,
-        index=True
+    id = Column(Integer, primary_key=True, index=True)
+
+    title = Column(String(150), nullable=False)
+
+    amount = Column(Numeric(10, 2), nullable=False)
+
+    # income or expense
+    type = Column(String(20), nullable=False)
+
+    sender_name = Column(String(150), nullable=True)
+
+    category = Column(String(100), nullable=True)
+
+    source = Column(String(50), nullable=True)
+
+    description = Column(String(500), nullable=True)
+
+    source_type = Column(
+        String(30),
+        nullable=False,
+        default="manual",
+        server_default="manual"
     )
 
-    title = Column(
-        String(150),
-        nullable=False
-    )
-
-    amount = Column(
-        Numeric(10, 2),
-        nullable=False
-    )
-
-    type = Column(
-        String(20),
-        nullable=False
+    verification_status = Column(
+        String(30),
+        nullable=False,
+        default="unverified",
+        server_default="unverified"
     )
 
     user_id = Column(
         Integer,
         ForeignKey("users.id"),
-        nullable=False
+        nullable=False,
+        index=True
     )
 
-    created_at = Column(
-        DateTime,
-        server_default=func.now()
-    )
+    created_at = Column(DateTime, server_default=func.now())
+
+    transaction_date = Column(DateTime, server_default=func.now())
 
 
 # --------------------------------
@@ -102,11 +106,7 @@ class Transaction(Base):
 class Payment(Base):
     __tablename__ = "payments"
 
-    id = Column(
-        Integer,
-        primary_key=True,
-        index=True
-    )
+    id = Column(Integer, primary_key=True, index=True)
 
     user_id = Column(
         Integer,
@@ -127,22 +127,10 @@ class Payment(Base):
     )
 
     # Amount stored in paise
-    amount_paise = Column(
-        Integer,
-        nullable=False
-    )
+    amount_paise = Column(Integer, nullable=False)
 
-    currency = Column(
-        String(10),
-        default="INR"
-    )
+    currency = Column(String(10), default="INR")
 
-    status = Column(
-        String(30),
-        default="created"
-    )
+    status = Column(String(30), default="created")
 
-    created_at = Column(
-        DateTime,
-        server_default=func.now()
-    )
+    created_at = Column(DateTime, server_default=func.now())

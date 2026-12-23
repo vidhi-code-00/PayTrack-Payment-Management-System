@@ -23,6 +23,7 @@ ALGORITHM = "HS256"
 if not SECRET_KEY:
     raise RuntimeError("SECRET_KEY missing in .env file")
 
+
 router = APIRouter(
     prefix="/api/auth",
     tags=["Authentication"]
@@ -31,7 +32,10 @@ router = APIRouter(
 security = HTTPBearer()
 
 
-# Verify logged-in user
+# --------------------------------
+# VERIFY LOGGED-IN USER
+# --------------------------------
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     db: Session = Depends(get_db)
@@ -73,7 +77,26 @@ def get_current_user(
     return user
 
 
-# Registration
+# --------------------------------
+# ADMIN ACCESS CHECK
+# --------------------------------
+
+def require_admin(
+    current_user: User = Depends(get_current_user)
+):
+    if current_user.role != "ADMIN":
+        raise HTTPException(
+            status_code=403,
+            detail="Admin access required."
+        )
+
+    return current_user
+
+
+# --------------------------------
+# REGISTRATION
+# --------------------------------
+
 @router.post("/register", response_model=UserResponse)
 def register_user(
     user: UserCreate,
@@ -98,6 +121,7 @@ def register_user(
         name=user.name,
         email=user.email,
         hashed_password=hashed_password,
+        role="USER",
         token_version=0
     )
 
@@ -108,7 +132,10 @@ def register_user(
     return new_user
 
 
-# Login
+# --------------------------------
+# LOGIN
+# --------------------------------
+
 @router.post("/login")
 def login_user(
     user: UserLogin,
@@ -135,6 +162,13 @@ def login_user(
             detail="Invalid email or password"
         )
 
+    # Verify selected login role against database role
+    if existing_user.role != user.role:
+        raise HTTPException(
+            status_code=403,
+            detail=f"This account is not registered as {user.role}."
+        )
+
     expire_time = (
         datetime.now(timezone.utc) +
         timedelta(hours=2)
@@ -159,19 +193,22 @@ def login_user(
         "user": {
             "id": existing_user.id,
             "name": existing_user.name,
-            "email": existing_user.email
+            "email": existing_user.email,
+            "role": existing_user.role
         }
     }
 
 
-# Server-side Logout
+# --------------------------------
+# SERVER-SIDE LOGOUT
+# --------------------------------
+
 @router.post("/logout")
 def logout_user(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     try:
-        # Invalidate all previously issued tokens
         current_user.token_version += 1
 
         db.commit()

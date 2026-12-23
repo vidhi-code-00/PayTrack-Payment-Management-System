@@ -15,6 +15,7 @@ import models
 from auth import router as auth_router
 from transactions import router as transaction_router
 from payments import router as payment_router
+from admin import router as admin_router
 
 
 # --------------------------------
@@ -85,6 +86,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(transaction_router)
 app.include_router(payment_router)
+app.include_router(admin_router)
 
 
 # --------------------------------
@@ -134,4 +136,3 @@ def database_test():
         "status": "success",
         "message": "MySQL Database Connected Successfully"
     }
-
